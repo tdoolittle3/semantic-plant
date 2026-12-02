@@ -4,16 +4,31 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>plant</title>
+  <link rel="icon" href="data:," />
   <style>
     html, body { margin: 0; height: 100%; background: #f3f1ec; overflow: hidden; font: 14px/1.4 system-ui, sans-serif; color: #2b2a27; }
     canvas { display: block; }
-    #card {
-      position: fixed; max-width: 420px; padding: 10px 12px; border-radius: 10px;
-      background: rgba(255, 255, 255, 0.92); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
-      pointer-events: none; display: none;
-    }
+    #status { position: fixed; top: 12px; left: 16px; font-size: 12px; color: #8a857a; }
+    #profile { position: fixed; top: 10px; right: 14px; font: inherit; font-size: 12px; color: #5d594f;
+      background: rgba(255,255,255,0.7); border: 1px solid #ddd7cb; border-radius: 8px; padding: 4px 6px; }
+    #ui { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(640px, 92vw); }
+    #bar { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.88);
+      border-radius: 999px; box-shadow: 0 6px 24px rgba(60,45,30,0.12); padding: 10px 18px; }
+    #say { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; color: #2b2a27; }
+    #say::placeholder { color: #aaa497; }
+    #dot { width: 9px; height: 9px; border-radius: 50%; background: #9bbf7a; transition: background 0.2s; }
+    #dot.busy { background: #e0a24c; animation: pulse 0.8s ease-in-out infinite; }
+    @keyframes pulse { 50% { transform: scale(1.5); } }
+    #hint { min-height: 18px; margin: 8px 18px 0; font-size: 12px; color: #8a857a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #toast { position: fixed; left: 50%; bottom: 110px; transform: translate(-50%, 8px); opacity: 0;
+      background: rgba(43,42,39,0.85); color: #f3f1ec; font-size: 13px; padding: 6px 14px; border-radius: 999px;
+      transition: opacity 0.3s, transform 0.3s; pointer-events: none; max-width: 80vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #toast.on { opacity: 1; transform: translate(-50%, 0); }
+    #card { position: fixed; max-width: 420px; padding: 10px 12px; border-radius: 10px;
+      background: rgba(255,255,255,0.94); box-shadow: 0 4px 18px rgba(0,0,0,0.12); pointer-events: none; }
     #card .text { font-size: 15px; margin-bottom: 6px; }
     #card .meta { font-size: 12px; color: #6b675e; white-space: pre-line; }
+    [hidden] { display: none !important; }
   </style>
   <script type="importmap">
     { "imports": {
@@ -23,7 +38,18 @@
   </script>
 </head>
 <body>
-  <div id="card"><div class="text"></div><div class="meta"></div></div>
-  <script type="module" src="./view.mjs"></script>
+  <div id="stage"></div>
+  <div id="status">…</div>
+  <select id="profile" aria-label="profile"></select>
+  <div id="ui">
+    <div id="bar">
+      <span id="dot" title="growing"></span>
+      <input id="say" autocomplete="off" spellcheck="true" placeholder="type a thought…" aria-label="type a thought" />
+    </div>
+    <div id="hint"></div>
+  </div>
+  <div id="toast"></div>
+  <div id="card" hidden><div class="text"></div><div class="meta"></div></div>
+  <script type="module" src="./app.mjs"></script>
 </body>
 </html>

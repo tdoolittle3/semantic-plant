@@ -11,7 +11,8 @@
   "actions": {
     "thicken": 0.995,
     "related": 0.85,
-    "bridge": 0.95
+    "bridge": 0.95,
+    "maxSprouts": 50
   },
   "rules": {
     "potRadius": 2.6,
@@ -251,7 +252,7 @@
         }
       ],
       "range": [
-        0.0,
+        0,
         0.3
       ],
       "limit": [
@@ -320,7 +321,7 @@
       "inputs": [
         {
           "signal": "novelty",
-          "weight": 1.0
+          "weight": 1
         }
       ],
       "range": [
@@ -336,7 +337,7 @@
       "inputs": [
         {
           "signal": "valence",
-          "weight": -1.0
+          "weight": -1
         }
       ],
       "curve": "smoothstep",
@@ -353,7 +354,7 @@
       "inputs": [
         {
           "signal": "valence",
-          "weight": 1.0
+          "weight": 1
         }
       ],
       "range": [
@@ -454,7 +455,7 @@
       ],
       "range": [
         0.15,
-        1.0
+        1
       ],
       "limit": [
         0,
@@ -468,7 +469,7 @@
           "weight": -1.6
         }
       ],
-      "bias": -1.0,
+      "bias": -1,
       "curve": "smoothstep",
       "range": [
         0,
@@ -499,7 +500,7 @@
       "inputs": [
         {
           "signal": "exclaim",
-          "weight": 1.0
+          "weight": 1
         },
         {
           "signal": "valence",
@@ -517,7 +518,7 @@
       "inputs": [
         {
           "signal": "question",
-          "weight": 1.0
+          "weight": 1
         }
       ],
       "curve": "step",

@@ -121,5 +121,5 @@ export function resolveAll(segments, profile, { strangeness } = {}) {
 // Human-readable one-liner for a trace entry.
 export function explain(name, r) {
   const parts = r.inputs.filter((i) => i.signal !== "one" || i.weight).map((i) => `${i.signal} ${i.value}×${i.weight}`);
-  return `${name} ${+r.value.toFixed(2)} ←${parts.join(" + ") || "constant"}${r.scope === "sprout" ? " (species)" : ""}`;
+  return `${name} ${+r.value.toFixed(2)} ← ${parts.join(" + ") || "constant"}${r.scope === "sprout" ? " (species)" : ""}`;
 }

@@ -11,7 +11,8 @@
   "actions": {
     "thicken": 0.995,
     "related": 0.85,
-    "bridge": 0.95
+    "bridge": 0.95,
+    "maxSprouts": 50
   },
   "rules": {
     "potRadius": 2.6,

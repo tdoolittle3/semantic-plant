@@ -173,7 +173,7 @@ Later UI (not v1): profile picker, sliders on mapping weights/ranges, a
 3. **Signals / profile / traits split (§4b)** ✅ — `engine/profile.mjs`, `profiles/default.json` + `wild.json`, trace in hover card. Before the live server: default profile
    JSON reproducing today's look, trace per segment in the hover card, sprout-scope
    species traits fed by pc1…pc8. Cheap now, painful once data is stored.
-4. Server + live UI + storage (stores signals + profile id, never resolved traits).
+4. Server + live UI + storage (stores signals + profile id, never resolved traits). ✅ — `server.mjs`, `semantics/`, `web/app.mjs` + `scene.mjs`; live ghost preview while typing.
 5. Container on ladybird (port next to world's 8770/8772), ansible role, Kuma monitor.
 
 ## 8. Later
