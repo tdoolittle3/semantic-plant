@@ -96,6 +96,51 @@ Two candidate sources for tone-like traits; **the probe picks per trait**:
 Hover label without an LLM: KeyBERT-style — the words/phrases in the chunk whose
 embeddings are closest to the chunk's own embedding.
 
+## 4b. Tunable mapping: signals → profile → traits (with a trace)
+
+Goal: how text shapes the plant must be **swappable and inspectable** — eventually
+editable in a UI so other people can tune "their" plant and then feed it text.
+So the text→plant link is three explicit layers, never hard-coded in the engine:
+
+1. **Signals** (per chunk, computed once, stored): numbers derived from text only.
+   `valence`, `energy`, other anchor axes, `pc1…pc8` (frozen PCA components — more
+   dimensions = more variety), `parentSim`, `novelty`, `words`, `punct`, hedge count…
+   Signals are model-dependent and versioned with the embedding model + axis set.
+2. **Profile** (JSON, versioned, swappable): declares, for every plant **trait**,
+   which signals drive it and how. Each mapping entry:
+   ```json
+   { "trait": "leafShape", "scope": "sprout",
+     "inputs": [{ "signal": "pc4", "weight": 1.0 }, { "signal": "valence", "weight": -0.4 }],
+     "curve": "smoothstep", "range": [0.0, 1.0] }
+   ```
+   plus the rule constants (§3: pipe exponent, tropism, branch angles, thresholds)
+   and the action thresholds (§2). A profile is the whole "genetic code" of a plant style.
+3. **Traits** (engine input): the engine only ever reads resolved traits, never
+   raw signals. Same text + different profile → a different-looking plant.
+
+**Trace.** Resolving a profile also records, per segment and trait, the value and
+each input's contribution (`leafShape 0.71 = pc4 0.9×1.0 + valence 0.45×−0.4 → smoothstep`).
+Stored alongside the segment; the hover card can show "why does this look like
+this", and a future tuning UI can show which slider moved what.
+
+**Scopes = uniqueness.** Two levels of traits:
+- **Sprout scope ("species genome")** — resolved once from a sprout's founding
+  chunk: leaf shape, phyllotaxis angle, base branch angle, internode length,
+  cross-section, palette hue offset, curl handedness, glow colour. Every plant in the
+  pot becomes its own species, and different texts give different species.
+- **Segment scope** — modulates within the species per chunk: droop, thorns, colour
+  shift, leaf density, flowers, wobble.
+With 8+ PCA components feeding sprout-scope traits, two texts rarely produce the
+same species; the strangeness dial widens every range at once.
+
+**Regrow, don't migrate.** Changing the profile never edits stored data: segments
+keep text + signals, and the plant is re-resolved and regrown from them. A plant
+file records which profile (id + version) it was grown with; "try this plant
+with another profile" is just a regrow.
+
+Later UI (not v1): profile picker, sliders on mapping weights/ranges, a
+"species preview" from sample text, export/share a profile as JSON.
+
 ## 5. Stability and storage
 
 - Projections are frozen: seeded random projection or PCA fitted once on a
@@ -124,9 +169,12 @@ embeddings are closest to the chunk's own embedding.
    3. Action mix on a few paragraphs of real-ish writing: believable split
       (mostly extend/branch, some thicken, rare sprout/bridge)?
    4. One static render of the resulting tree: plant-like but strange?
-2. Growth engine (pure JS module, testable headless) + static render.
-3. Server + live UI + storage.
-4. Container on ladybird (port next to world's 8770/8772), ansible role, Kuma monitor.
+2. Growth engine (pure JS module, testable headless) + static render. ✅
+3. **Signals / profile / traits split (§4b)** before the live server: default profile
+   JSON reproducing today's look, trace per segment in the hover card, sprout-scope
+   species traits fed by pc1…pc8. Cheap now, painful once data is stored.
+4. Server + live UI + storage (stores signals + profile id, never resolved traits).
+5. Container on ladybird (port next to world's 8770/8772), ansible role, Kuma monitor.
 
 ## 8. Later
 
