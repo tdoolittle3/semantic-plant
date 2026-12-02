@@ -1,7 +1,7 @@
 // Plant app.
 //   Live:   /?plant=main            type → preview ghost while typing → commit chunks → grow
 //   Static: /?tree=/samples/stream.tree.json&profile=wild   (no server state)
-// Optional: &strangeness=0.9 (else the profile's own)
+// Optional: &strangeness=0.9 (else the profile's own), &frame=plant (close-up), &az=<deg>
 import { createScene } from "./scene.mjs";
 import { grow } from "/engine/grow.mjs";
 import { explain } from "/engine/profile.mjs";
@@ -13,7 +13,7 @@ const plantId = (params.get("plant") || "main").toLowerCase();
 const strangeness = params.has("strangeness") ? Number(params.get("strangeness")) : undefined;
 const $ = (id) => document.getElementById(id);
 
-const sc = createScene($("stage"));
+const sc = createScene($("stage"), { frame: params.get("frame") || "pot", az: Number(params.get("az") || 0) });
 let segs = [], profile = null, plant = null;
 
 async function getJson(url, opts) {

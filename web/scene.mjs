@@ -23,7 +23,8 @@ function addSway(mat, amount = 1) {
   return mat;
 }
 
-export function createScene(parent = document.body) {
+// opts.frame: "pot" (default, whole pot) | "plant" (close on the growth); opts.az: orbit degrees.
+export function createScene(parent = document.body, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
@@ -240,12 +241,17 @@ export function createScene(parent = document.body) {
   function autoFrame(plant) {
     if (userMoved) return;
     const R = plant.pot.radius;
-    const box = new THREE.Box3(new THREE.Vector3(-R * 0.7, -0.4, -R * 0.7), new THREE.Vector3(R * 0.7, 0.6, R * 0.7));
+    const close = opts.frame === "plant" && plant.stems.length;
+    const box = close ? new THREE.Box3(new THREE.Vector3(-0.2, 0, -0.2), new THREE.Vector3(0.2, 0.3, 0.2))
+      : new THREE.Box3(new THREE.Vector3(-R * 0.7, -0.4, -R * 0.7), new THREE.Vector3(R * 0.7, 0.6, R * 0.7));
+    if (close) box.makeEmpty();
     for (const s of plant.stems) for (const p of s.points) box.expandByPoint(new THREE.Vector3(...p));
+    if (close) box.expandByScalar(0.15);
     const centre = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3()).length();
     controls.target.copy(centre);
-    camera.position.copy(centre).add(new THREE.Vector3(0.55, 0.42, 1).normalize().multiplyScalar(size * 1.15));
+    const dir = new THREE.Vector3(0.55, close ? 0.3 : 0.42, 1).normalize().applyAxisAngle(UP, ((opts.az || 0) * Math.PI) / 180);
+    camera.position.copy(centre).add(dir.multiplyScalar(size * (close ? 1.25 : 1.15)));
     controls.update();
   }
 
