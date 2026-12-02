@@ -5,6 +5,13 @@ Related thoughts extend and thicken the same limbs, new topics sprout, sprouts
 that become related grow into each other. Hover any part to see the text that
 grew it and which signals shaped it. Design: [DESIGN.md](DESIGN.md).
 
+## Deploy
+
+Every merge to `main` runs the tests, builds the image, smoke-tests it and
+publishes `ghcr.io/tdoolittle3/semantic-plant:{latest,sha-<12>}`. The home
+server runs it through the `home-automation` repo, whose `stacks/plant`
+compose pins the image by digest (Renovate opens the bump PR).
+
 ## Run (dev)
 
 ```sh

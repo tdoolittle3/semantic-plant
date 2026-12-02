@@ -5,6 +5,7 @@
 # The model is downloaded at BUILD time into /app/models, so the container
 # starts (and restarts) without reaching Hugging Face.
 FROM node:22-bookworm-slim
+LABEL org.opencontainers.image.source="https://github.com/tdoolittle3/semantic-plant" \n      org.opencontainers.image.description="Semantic plant: type text, grow a 3D plant from its embeddings" \n      org.opencontainers.image.licenses="UNLICENSED"
 
 WORKDIR /app
 COPY package.json package-lock.json ./
