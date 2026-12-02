@@ -15,6 +15,7 @@ const MOUNTS = [
   ["/vendor/three/", join(ROOT, "node_modules", "three")],
   ["/trees/", join(ROOT, "probe", "out")],
   ["/samples/", join(ROOT, "samples")],
+  ["/profiles/", join(ROOT, "profiles")],
   ["/", join(ROOT, "web")],
 ];
 const TYPES = { ".html": "text/html", ".mjs": "text/javascript", ".js": "text/javascript", ".json": "application/json", ".css": "text/css" };

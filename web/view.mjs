@@ -1,12 +1,16 @@
-// Static viewer: loads a tree (segments), runs the growth engine, renders it.
-//   /?tree=/samples/stream.tree.json (or /trees/<model>.tree.json from the probe)&strangeness=0.5
+// Static viewer: loads a tree (segments) + a profile, runs the growth engine, renders it.
+//   /?tree=/samples/stream.tree.json&profile=default|wild|/path.json&strangeness=0.5
+//   (tree may also be /trees/<model>.tree.json from the probe)
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { grow } from "/engine/grow.mjs";
+import { explain } from "/engine/profile.mjs";
 
 const params = new URLSearchParams(location.search);
 const treeUrl = params.get("tree") || "/samples/stream.tree.json";
-const strangeness = Number(params.get("strangeness") ?? 0.5);
+const profileArg = params.get("profile") || "default";
+const profileUrl = profileArg.includes("/") ? profileArg : `/profiles/${profileArg}.json`;
+const strangeness = params.has("strangeness") ? Number(params.get("strangeness")) : undefined; // undefined → profile's own
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -60,7 +64,7 @@ function buildPot(pot) {
 // ---------- variable-radius tubes, merged into one mesh ----------
 function buildStems(stems) {
   const P = [], N = [], C = [], SEG = [], IDX = [];
-  const RADIAL = 10;
+  const RADIAL = 20;
   let base = 0;
   for (const st of stems) {
     const curve = new THREE.CatmullRomCurve3(st.points.map((p) => new THREE.Vector3(...p)), false, "centripetal");
@@ -75,8 +79,9 @@ function buildStems(stems) {
       const n = frames.normals[i], b = frames.binormals[i];
       for (let j = 0; j <= RADIAL; j++) {
         const a = (j / RADIAL) * Math.PI * 2;
+        const rl = r * (1 + (st.lobeDepth || 0) * Math.cos((st.lobes || 0) * a));
         const nx = Math.cos(a) * n.x + Math.sin(a) * b.x, ny = Math.cos(a) * n.y + Math.sin(a) * b.y, nz = Math.cos(a) * n.z + Math.sin(a) * b.z;
-        P.push(p.x + nx * r, p.y + ny * r, p.z + nz * r);
+        P.push(p.x + nx * rl, p.y + ny * rl, p.z + nz * rl);
         N.push(nx, ny, nz);
         const shade = 0.92 + 0.08 * Math.sin(a * 3 + i);
         C.push(col.r * shade, col.g * shade, col.b * shade);
@@ -135,7 +140,8 @@ function instanced(geo, mat, items, place) {
 const tree = await (await fetch(treeUrl)).json();
 const segs = tree.segments;
 const bySeg = new Map(segs.map((s) => [s.id, s]));
-const plant = grow(segs, { strangeness });
+const profile = await (await fetch(profileUrl)).json();
+const plant = grow(segs, profile, { strangeness });
 window.__plant = { tree, plant };
 
 scene.add(buildPot(plant.pot));
@@ -147,11 +153,11 @@ scene.add(leafMesh);
 const thornMesh = instanced(new THREE.ConeGeometry(0.012, 1, 5).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ roughness: 0.5 }), plant.thorns,
   (t) => ({ pos: t.pos, dir: t.dir, scale: [1, t.length, 1], color: t.color }));
 scene.add(thornMesh);
-const petals = plant.flowers.flatMap((f) => Array.from({ length: 6 }, (_, k) => ({ ...f, k })));
+const petals = plant.flowers.flatMap((f) => Array.from({ length: f.petals }, (_, k) => ({ ...f, k })));
 const petalMesh = instanced(leafGeometry(), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.4 }), petals, (p) => {
   const d = new THREE.Vector3(...p.dir).normalize();
   const side = new THREE.Vector3().crossVectors(d, Math.abs(d.y) < 0.9 ? UP : new THREE.Vector3(1, 0, 0)).normalize();
-  side.applyAxisAngle(d, (p.k / 6) * Math.PI * 2).add(d.clone().multiplyScalar(0.5)).normalize();
+  side.applyAxisAngle(d, (p.k / p.petals) * Math.PI * 2).add(d.clone().multiplyScalar(0.5)).normalize();
   const c = new THREE.Color().setHSL(p.hue / 360, 0.75, 0.68);
   return { pos: p.pos, dir: side.toArray(), scale: [p.size * 0.7, p.size * 1.3, p.size], color: [c.r, c.g, c.b] };
 });
@@ -159,6 +165,10 @@ scene.add(petalMesh);
 const centreMesh = instanced(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.6 }), plant.flowers,
   (f) => ({ pos: f.pos, dir: f.dir, scale: [f.size * 0.35, f.size * 0.35, f.size * 0.35], color: [0.95, 0.78, 0.25] }));
 scene.add(centreMesh);
+const glowMesh = instanced(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85 }), plant.glows,
+  (g) => ({ pos: g.pos, dir: [0, 1, 0], scale: [g.size, g.size, g.size], color: g.color }));
+glowMesh.castShadow = false;
+scene.add(glowMesh);
 
 // Frame the plant.
 const view = params.get("view") || "plant"; // "plant" = frame the growth, "pot" = whole pot
@@ -175,12 +185,17 @@ controls.update();
 const card = document.getElementById("card");
 const ray = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
+// The trace: which signals produced the most extreme traits of this segment.
 function describe(id) {
   const s = bySeg.get(id);
   if (!s) return null;
+  const r = plant.resolved.bySeg.get(id);
   const st = plant.stems.find((x) => x.seg === id && x.kind === "stem");
-  const extra = st?.thickenedBy?.length ? ` · thickened by: “${st.thickenedBy.map((t) => bySeg.get(t)?.text).join("”, “")}”` : "";
-  return { text: s.text, meta: `#${s.id} ${s.action}${s.bridgeTo != null ? ` + bridge→#${s.bridgeTo}` : ""} · sprout ${s.sprout} · valence ${s.valence.toFixed(2)} · energy ${s.energy.toFixed(2)}${extra}` };
+  const lines = [`#${s.id} ${s.action}${s.bridgeTo != null ? ` + bridge→#${s.bridgeTo}` : ""} · sprout ${s.sprout} (species from #${r.speciesFounder}) · profile ${plant.resolved.profile.id} v${plant.resolved.profile.version}`];
+  if (st?.thickenedBy?.length) lines.push(`thickened by: “${st.thickenedBy.map((t) => bySeg.get(t)?.text).join("”, “")}”`);
+  const top = Object.entries(r.trace).filter(([name, t]) => t.inputs.length && !(profile.traits[name]?.curve === "step" && t.t === 0)).sort((a, b) => Math.abs(b[1].t - 0.5) - Math.abs(a[1].t - 0.5)).slice(0, 5);
+  for (const [name, t] of top) lines.push(explain(name, t));
+  return { text: s.text, meta: lines.join("\n") };
 }
 renderer.domElement.addEventListener("pointermove", (e) => {
   mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -205,3 +220,5 @@ addEventListener("resize", () => {
 });
 renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
 window.__ready = true;
+
+window.__describe = describe;

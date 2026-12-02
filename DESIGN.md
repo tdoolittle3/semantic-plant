@@ -170,7 +170,7 @@ Later UI (not v1): profile picker, sliders on mapping weights/ranges, a
       (mostly extend/branch, some thicken, rare sprout/bridge)?
    4. One static render of the resulting tree: plant-like but strange?
 2. Growth engine (pure JS module, testable headless) + static render. ✅
-3. **Signals / profile / traits split (§4b)** before the live server: default profile
+3. **Signals / profile / traits split (§4b)** ✅ — `engine/profile.mjs`, `profiles/default.json` + `wild.json`, trace in hover card. Before the live server: default profile
    JSON reproducing today's look, trace per segment in the hover card, sprout-scope
    species traits fed by pc1…pc8. Cheap now, painful once data is stored.
 4. Server + live UI + storage (stores signals + profile id, never resolved traits).

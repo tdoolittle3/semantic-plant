@@ -9,6 +9,10 @@
 import { pipeline, env } from "@huggingface/transformers";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { ANCHORS, LABELLED, STREAM } from "./data.mjs";
+import { readFileSync } from "node:fs";
+
+// Action thresholds (percentiles) live in the profile, not here.
+const PROFILE = JSON.parse(readFileSync(new URL("../profiles/default.json", import.meta.url), "utf8"));
 
 env.cacheDir = new URL("./.cache/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
@@ -156,10 +160,11 @@ async function grow(embed, label, axes) {
   const pairs = [];
   for (let i = 0; i < rv.length; i++) for (let j = i + 1; j < rv.length; j++) pairs.push(dot(rv[i], rv[j]));
   pairs.sort((a, b) => a - b);
-  const T = { thicken: pct(pairs, 0.995), related: pct(pairs, 0.85), bridge: pct(pairs, 0.95) };
+  const A = PROFILE.actions;
+  const T = { thicken: pct(pairs, A.thicken), related: pct(pairs, A.related), bridge: pct(pairs, A.bridge) };
   console.log(`  [${label}] reference pairwise cosine: p50=${f2(pct(pairs, 0.5))} p85=${f2(T.related)} p95=${f2(T.bridge)} p99.5=${f2(T.thicken)}`);
 
-  const pca = fitPCA(rv);
+  const pca = fitPCA(rv, 8);
   const refVal = rv.map((v) => dot(v, axes.valence)).sort((a, b) => a - b);
   const refEng = rv.map((v) => dot(v, axes.energy)).sort((a, b) => a - b);
 
@@ -193,8 +198,12 @@ async function grow(embed, label, axes) {
     if (bk >= 0 && bs >= T.bridge && !bridged.has(key)) { seg.bridgeTo = bk; bridged.add(key); counts.bridge++; }
     seg.valence = pctNorm(refVal, dot(v, axes.valence));
     seg.energy = pctNorm(refEng, dot(v, axes.energy));
-    seg.pos3 = pca.proj(v).map((x) => +x.toFixed(3));
-    seg.parentSim = seg.parent != null ? +dot(v, vecs[segs[seg.parent].vi]).toFixed(3) : null;
+    const pcs = pca.proj(v);
+    seg.signals = {
+      valence: +seg.valence.toFixed(3), energy: +seg.energy.toFixed(3),
+      ...Object.fromEntries(pcs.map((x, k) => [`pc${k + 1}`, +x.toFixed(3)])),
+      parentSim: seg.parent != null ? +dot(v, vecs[segs[seg.parent].vi]).toFixed(3) : null,
+    };
     seg.words = chunks[i].split(/\s+/).length;
     seg.punct = (chunks[i].match(/[.!?;]$/) || [""])[0];
     counts[seg.action]++;
@@ -208,7 +217,7 @@ async function grow(embed, label, axes) {
     console.log(`   #${String(g.id).padStart(2)} ${g.action.padEnd(7)} sprout ${String(g.sprout).padStart(2)} parent ${par}  cos ${f2(g.best)} p${(g.pctl * 100).toFixed(0).padStart(3)}  val ${f2(g.valence)}  "${g.text.slice(0, 60)}"${br}`);
   }
   console.log(`  [${label}] action mix: ${Object.entries(counts).map(([k, n]) => `${k} ${n}`).join(", ")}  (sprouts total ${sprouts})`);
-  return { model: label, thresholds: T, segments: segs.map(({ vi, ...g }) => g) };
+  return { model: label, embedModel: EMBED_MODELS[label], profileActions: A, thresholds: T, segments: segs.map(({ vi, children, best, pctl, thick, valence, energy, ...g }) => g) };
 }
 
 // ---------- main ----------

@@ -46,3 +46,11 @@ and forest under the garden.
   plant-like sprouts: garden plants green with flowers on "!" lines, the server/work
   plant olive with thorns, a tendril on the "?" line, one bridge arc (garden ↔ forest).
 - Sample tree committed at `samples/stream.tree.json`; `npm run dev` → http://localhost:8799/ (hover shows source text).
+
+## Update — profiles (DESIGN §4b)
+
+- Probe emits `signals` {valence, energy, pc1…pc8, parentSim}; action percentiles read from `profiles/default.json`.
+- `engine/profile.mjs` resolves signals → traits with a per-trait trace; species (sprout-scope) traits
+  use a non-clipping `soft` curve so PCA values spread instead of saturating.
+- `?profile=default` = garden-like, subtle species differences; `?profile=wild` = same text, distinct
+  alien species per sprout (colour families, lobed corkscrew stems, glowing tips). 14 tests pass.

@@ -1,0 +1,553 @@
+{
+  "id": "default",
+  "version": 2,
+  "description": "Garden-like baseline: green species families, tone drives droop/thorns/colour, embedding PCA components pick each sprout's species.",
+  "strangeness": 0.5,
+  "heading": [
+    "pc1",
+    "pc2",
+    "pc3"
+  ],
+  "actions": {
+    "thicken": 0.995,
+    "related": 0.85,
+    "bridge": 0.95
+  },
+  "rules": {
+    "potRadius": 2.6,
+    "soilY": 0,
+    "baseLength": 0.8,
+    "orderDecay": 0.82,
+    "tipRadius": 0.018,
+    "ringGain": 0.35,
+    "ageGain": 0.012,
+    "pipeExp": 2.2,
+    "crowdRadius": 0.22,
+    "crowdPush": 0.35,
+    "stemCone": 0.55,
+    "stemConeHeight": 1.2,
+    "minSproutGap": 0.42,
+    "sproutSpread": 0.8
+  },
+  "traits": {
+    "hue": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc1",
+          "weight": 0.6
+        },
+        {
+          "signal": "pc4",
+          "weight": 0.3
+        }
+      ],
+      "range": [
+        80,
+        140
+      ],
+      "curve": "soft"
+    },
+    "leafHueOffset": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc5",
+          "weight": 0.7
+        }
+      ],
+      "range": [
+        -10,
+        25
+      ],
+      "curve": "soft"
+    },
+    "flowerHue": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc2",
+          "weight": 0.8
+        },
+        {
+          "signal": "pc6",
+          "weight": 0.4
+        }
+      ],
+      "range": [
+        280,
+        400
+      ],
+      "curve": "soft"
+    },
+    "petals": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc6",
+          "weight": 0.8
+        }
+      ],
+      "range": [
+        4,
+        9
+      ],
+      "round": true,
+      "limit": [
+        3,
+        12
+      ],
+      "curve": "soft"
+    },
+    "leafShape": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc4",
+          "weight": 0.8
+        },
+        {
+          "signal": "valence",
+          "weight": -0.3
+        }
+      ],
+      "range": [
+        0,
+        1
+      ],
+      "limit": [
+        0,
+        1
+      ],
+      "curve": "soft"
+    },
+    "leafSize": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc5",
+          "weight": 0.6
+        },
+        {
+          "signal": "pc7",
+          "weight": -0.4
+        }
+      ],
+      "range": [
+        0.7,
+        1.5
+      ],
+      "limit": [
+        0.3,
+        3
+      ],
+      "curve": "soft"
+    },
+    "phyllotaxis": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc7",
+          "weight": 0.8
+        }
+      ],
+      "range": [
+        110,
+        165
+      ],
+      "curve": "soft"
+    },
+    "branchAngle": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc8",
+          "weight": 0.8
+        }
+      ],
+      "range": [
+        25,
+        60
+      ],
+      "limit": [
+        10,
+        85
+      ],
+      "curve": "soft"
+    },
+    "internode": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc2",
+          "weight": 0.6
+        },
+        {
+          "signal": "pc3",
+          "weight": 0.3
+        }
+      ],
+      "range": [
+        0.75,
+        1.35
+      ],
+      "limit": [
+        0.4,
+        2
+      ],
+      "curve": "soft"
+    },
+    "girth": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc3",
+          "weight": 0.5
+        },
+        {
+          "signal": "pc8",
+          "weight": -0.4
+        }
+      ],
+      "range": [
+        0.8,
+        1.4
+      ],
+      "limit": [
+        0.4,
+        2.5
+      ],
+      "curve": "soft"
+    },
+    "lobes": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc6",
+          "weight": 0.7
+        },
+        {
+          "signal": "pc2",
+          "weight": -0.5
+        }
+      ],
+      "range": [
+        0,
+        5
+      ],
+      "round": true,
+      "limit": [
+        0,
+        8
+      ],
+      "curve": "soft"
+    },
+    "lobeDepth": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc5",
+          "weight": 0.6
+        }
+      ],
+      "range": [
+        0.0,
+        0.3
+      ],
+      "limit": [
+        0,
+        0.45
+      ],
+      "curve": "soft"
+    },
+    "spiral": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc3",
+          "weight": 0.9
+        }
+      ],
+      "range": [
+        -0.6,
+        0.6
+      ],
+      "curve": "soft"
+    },
+    "upright": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "valence",
+          "weight": 0.4
+        },
+        {
+          "signal": "pc1",
+          "weight": 0.3
+        }
+      ],
+      "range": [
+        0.15,
+        0.5
+      ],
+      "limit": [
+        0,
+        1
+      ],
+      "curve": "soft"
+    },
+    "growth": {
+      "inputs": [
+        {
+          "signal": "energy",
+          "weight": 0.7
+        },
+        {
+          "signal": "words",
+          "weight": 0.3
+        }
+      ],
+      "range": [
+        0.75,
+        1.35
+      ],
+      "limit": [
+        0.3,
+        2.5
+      ]
+    },
+    "turn": {
+      "inputs": [
+        {
+          "signal": "novelty",
+          "weight": 1.0
+        }
+      ],
+      "range": [
+        0.15,
+        0.9
+      ],
+      "limit": [
+        0,
+        2
+      ]
+    },
+    "droop": {
+      "inputs": [
+        {
+          "signal": "valence",
+          "weight": -1.0
+        }
+      ],
+      "curve": "smoothstep",
+      "range": [
+        0,
+        0.6
+      ],
+      "limit": [
+        0,
+        1.2
+      ]
+    },
+    "moodHue": {
+      "inputs": [
+        {
+          "signal": "valence",
+          "weight": 1.0
+        }
+      ],
+      "range": [
+        -85,
+        15
+      ]
+    },
+    "saturation": {
+      "inputs": [
+        {
+          "signal": "energy",
+          "weight": 0.6
+        },
+        {
+          "signal": "valence",
+          "weight": 0.2
+        }
+      ],
+      "range": [
+        0.32,
+        0.62
+      ],
+      "limit": [
+        0.05,
+        1
+      ]
+    },
+    "lightness": {
+      "inputs": [
+        {
+          "signal": "energy",
+          "weight": 0.4
+        },
+        {
+          "signal": "valence",
+          "weight": 0.3
+        }
+      ],
+      "range": [
+        0.28,
+        0.44
+      ],
+      "limit": [
+        0.12,
+        0.7
+      ]
+    },
+    "wobble": {
+      "inputs": [
+        {
+          "signal": "energy",
+          "weight": 0.5
+        },
+        {
+          "signal": "hedge",
+          "weight": 0.5
+        }
+      ],
+      "range": [
+        0.15,
+        0.6
+      ],
+      "limit": [
+        0,
+        1.5
+      ]
+    },
+    "knobbly": {
+      "inputs": [
+        {
+          "signal": "valence",
+          "weight": -0.6
+        },
+        {
+          "signal": "hedge",
+          "weight": 0.4
+        }
+      ],
+      "range": [
+        0,
+        0.15
+      ],
+      "limit": [
+        0,
+        0.4
+      ]
+    },
+    "leafDensity": {
+      "inputs": [
+        {
+          "signal": "valence",
+          "weight": 0.7
+        },
+        {
+          "signal": "energy",
+          "weight": 0.2
+        }
+      ],
+      "range": [
+        0.15,
+        1.0
+      ],
+      "limit": [
+        0,
+        1.5
+      ]
+    },
+    "thorns": {
+      "inputs": [
+        {
+          "signal": "valence",
+          "weight": -1.6
+        }
+      ],
+      "bias": -1.0,
+      "curve": "smoothstep",
+      "range": [
+        0,
+        1
+      ],
+      "limit": [
+        0,
+        1
+      ]
+    },
+    "thornLength": {
+      "inputs": [
+        {
+          "signal": "valence",
+          "weight": -0.6
+        }
+      ],
+      "range": [
+        0.04,
+        0.12
+      ],
+      "limit": [
+        0.01,
+        0.3
+      ]
+    },
+    "flower": {
+      "inputs": [
+        {
+          "signal": "exclaim",
+          "weight": 1.0
+        },
+        {
+          "signal": "valence",
+          "weight": 0.3
+        }
+      ],
+      "curve": "step",
+      "range": [
+        0,
+        1
+      ],
+      "widen": false
+    },
+    "tendril": {
+      "inputs": [
+        {
+          "signal": "question",
+          "weight": 1.0
+        }
+      ],
+      "curve": "step",
+      "range": [
+        0,
+        1
+      ],
+      "widen": false
+    },
+    "glow": {
+      "inputs": [
+        {
+          "signal": "energy",
+          "weight": 0.8
+        },
+        {
+          "signal": "valence",
+          "weight": 0.2
+        }
+      ],
+      "bias": -0.7,
+      "curve": "smoothstep",
+      "range": [
+        0,
+        1
+      ],
+      "limit": [
+        0,
+        1
+      ]
+    }
+  }
+}
