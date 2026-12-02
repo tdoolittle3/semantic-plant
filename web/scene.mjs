@@ -101,6 +101,12 @@ export function createScene(parent = document.body, opts = {}) {
       const M = Math.max(8, st.points.length * 4);
       const frames = curve.computeFrenetFrames(M, false);
       const col = new THREE.Color(...st.color);
+      // Rings along the tube: { p, n, b, tg, r, along, i }. along ∈ [-1, 1] bends
+      // a ring of an end cap: the normal tilts toward ±tangent and the ring moves
+      // past the end by r·along, shrinking to a pole — a rounded dome on each end,
+      // so where one segment's tube ends and the next starts the joint reads as a
+      // continuous ball instead of two open (see-through) ends with a wedge gap.
+      const rings = [];
       for (let i = 0; i <= M; i++) {
         const t = (i / M) * reveal;
         const p = curve.getPointAt(t);
@@ -108,23 +114,32 @@ export function createScene(parent = document.body, opts = {}) {
         let r = st.radii[r0] + ((st.radii[Math.min(st.radii.length - 1, r0 + 1)] ?? st.radii[r0]) - st.radii[r0]) * (ri - r0);
         if (reveal < 1) r *= 0.4 + 0.6 * reveal * (1 - 0.6 * (i / M)); // young growth is thinner, thinnest at the tip
         const fi = Math.min(M, Math.round(t * M));
-        const n = frames.normals[fi], b = frames.binormals[fi];
+        rings.push({ p, n: frames.normals[fi], b: frames.binormals[fi], tg: curve.getTangentAt(t), r, along: 0, i });
+      }
+      const CAP = 4;
+      const cap = (end, sign) => Array.from({ length: CAP }, (_, k) => {
+        const phi = ((CAP - k) / CAP) * (Math.PI / 2); // pole first
+        return { ...end, along: sign * Math.sin(phi), rs: Math.cos(phi) };
+      });
+      const all = [...cap(rings[0], -1), ...rings, ...cap(rings[M], 1).reverse()];
+      for (const ring of all) {
+        const { p, n, b, tg, r, along, i } = ring, rs = ring.rs ?? 1;
         for (let j = 0; j <= RADIAL; j++) {
           const a = (j / RADIAL) * Math.PI * 2;
           const rl = r * (1 + (st.lobeDepth || 0) * Math.cos((st.lobes || 0) * a));
           const nx = Math.cos(a) * n.x + Math.sin(a) * b.x, ny = Math.cos(a) * n.y + Math.sin(a) * b.y, nz = Math.cos(a) * n.z + Math.sin(a) * b.z;
-          P.push(p.x + nx * rl, p.y + ny * rl, p.z + nz * rl);
-          N.push(nx, ny, nz);
+          P.push(p.x + nx * rl * rs + tg.x * r * along, p.y + ny * rl * rs + tg.y * r * along, p.z + nz * rl * rs + tg.z * r * along);
+          N.push(nx * rs + tg.x * along, ny * rs + tg.y * along, nz * rs + tg.z * along);
           const shade = 0.92 + 0.08 * Math.sin(a * 3 + i);
           C.push(col.r * shade, col.g * shade, col.b * shade);
           SEG.push(st.seg);
         }
       }
-      for (let i = 0; i < M; i++) for (let j = 0; j < RADIAL; j++) {
+      for (let i = 0; i < all.length - 1; i++) for (let j = 0; j < RADIAL; j++) {
         const a = base + i * (RADIAL + 1) + j, b = a + RADIAL + 1;
         IDX.push(a, b, a + 1, b, b + 1, a + 1);
       }
-      base += (M + 1) * (RADIAL + 1);
+      base += all.length * (RADIAL + 1);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));

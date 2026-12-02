@@ -1,7 +1,7 @@
 {
   "id": "default",
-  "version": 2,
-  "description": "Garden-like baseline: green species families, tone drives droop/thorns/colour, embedding PCA components pick each sprout's species.",
+  "version": 3,
+  "description": "Garden-like baseline: plant-like species families (yellow-green to blue-green, pale to deep, herbaceous or woody), tone drives droop/thorns/colour, embedding PCA components pick each sprout species.",
   "strangeness": 0.5,
   "heading": [
     "pc1",
@@ -10,8 +10,10 @@
   ],
   "actions": {
     "thicken": 0.995,
-    "related": 0.85,
+    "related": 0.7,
     "bridge": 0.95,
+    "bridgeTie": 0.9,
+    "bridgeTieMin": 0.85,
     "maxSprouts": 50
   },
   "rules": {
@@ -40,12 +42,16 @@
         },
         {
           "signal": "pc4",
+          "weight": 0.35
+        },
+        {
+          "signal": "pc7",
           "weight": 0.3
         }
       ],
       "range": [
-        80,
-        140
+        70,
+        175
       ],
       "curve": "soft"
     },
@@ -55,11 +61,69 @@
         {
           "signal": "pc5",
           "weight": 0.7
+        },
+        {
+          "signal": "pc8",
+          "weight": 0.3
         }
       ],
       "range": [
-        -10,
-        25
+        -20,
+        35
+      ],
+      "curve": "soft"
+    },
+    "speciesSat": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc2",
+          "weight": 0.7
+        },
+        {
+          "signal": "pc8",
+          "weight": -0.4
+        }
+      ],
+      "range": [
+        -0.16,
+        0.18
+      ],
+      "curve": "soft"
+    },
+    "speciesLight": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc3",
+          "weight": 0.6
+        },
+        {
+          "signal": "pc6",
+          "weight": -0.4
+        }
+      ],
+      "range": [
+        -0.07,
+        0.1
+      ],
+      "curve": "soft"
+    },
+    "bark": {
+      "scope": "sprout",
+      "inputs": [
+        {
+          "signal": "pc5",
+          "weight": -0.6
+        },
+        {
+          "signal": "pc7",
+          "weight": 0.5
+        }
+      ],
+      "range": [
+        -0.4,
+        0.8
       ],
       "curve": "soft"
     },
@@ -358,8 +422,8 @@
         }
       ],
       "range": [
-        -85,
-        15
+        -50,
+        20
       ]
     },
     "saturation": {

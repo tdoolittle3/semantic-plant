@@ -74,6 +74,9 @@ export function thresholds(cal, actions) {
     thicken: pct(cal.pairs, actions.thicken),
     related: pct(cal.pairs, actions.related),
     bridge: pct(cal.pairs, actions.bridge),
+    // Ratio, not a percentile: bridge when the other sprout matches ≥ bridgeTie × the home sprout.
+    bridgeTie: actions.bridgeTie ?? 2,
+    bridgeTieMin: pct(cal.pairs, actions.bridgeTieMin ?? actions.bridge),
     maxSprouts: actions.maxSprouts ?? 50,
   };
 }

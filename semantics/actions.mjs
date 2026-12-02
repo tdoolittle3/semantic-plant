@@ -1,20 +1,26 @@
 // Growth-action choice for a new chunk (DESIGN §2). Pure: no model, no I/O.
-//   existing: [{ id, sprout, emb, action, parent }] in growth order
+//   existing: [{ id, sprout, emb, action, parent, bridgeTo? }] in growth order
 //   v:        embedding of the new chunk
 //   T:        thresholds(cal, profile.actions)
-// Returns { action, parent, sprout, bridgeTo, best, parentSim }.
+// Returns { action, parent, sprout, bridgeTo, best, parentSim, bridgeSim }.
 import { dot } from "./calibrate.mjs";
 
 export function decideAction(existing, v, T, bridgedPairs = bridgedFrom(existing)) {
-  const sprouts = new Set(existing.map((s) => s.sprout));
-  const nextSprout = sprouts.size ? Math.max(...sprouts) + 1 : 0;
-  if (!existing.length) return { action: "sprout", parent: null, sprout: 0, bridgeTo: null, best: null, parentSim: null };
+  if (!existing.length) return { action: "sprout", parent: null, sprout: 0, bridgeTo: null, best: null, parentSim: null, bridgeSim: null };
 
-  let best = -1, s = -2;
-  existing.forEach((g, k) => { const c = dot(v, g.emb); if (c > s) { s = c; best = k; } });
-  const b = existing[best];
+  // Affinity to each sprout = its best-matching segment (any limb of that plant).
+  const aff = new Map(); // sprout → { sim, seg }
+  let best = null;
+  for (const g of existing) {
+    const c = dot(v, g.emb);
+    const a = aff.get(g.sprout);
+    if (!a || c > a.sim) aff.set(g.sprout, { sim: c, seg: g });
+    if (!best || c > best.sim) best = { sim: c, seg: g };
+  }
+  const nextSprout = Math.max(...aff.keys()) + 1;
+  const s = best.sim, b = best.seg;
   let out;
-  if (s < T.related && sprouts.size < T.maxSprouts) {
+  if (s < T.related && aff.size < T.maxSprouts) {
     out = { action: "sprout", parent: null, sprout: nextSprout };
   } else if (s >= T.thicken) {
     out = { action: "thicken", parent: b.id, sprout: b.sprout };
@@ -27,13 +33,21 @@ export function decideAction(existing, v, T, bridgedPairs = bridgedFrom(existing
   out.best = +s.toFixed(4);
   out.parentSim = out.parent != null ? +dot(v, existing.find((g) => g.id === out.parent).emb).toFixed(4) : null;
 
-  // Bridge: strong match on a different sprout than the one we grow on.
-  let bs = -2, bk = null;
-  for (const g of existing) if (g.sprout !== out.sprout) { const c = dot(v, g.emb); if (c > bs) { bs = c; bk = g; } }
-  out.bridgeTo = null;
-  if (bk && bs >= T.bridge) {
-    const key = pairKey(out.sprout, bk.sprout);
-    if (!bridgedPairs.has(key)) out.bridgeTo = bk.id;
+  // Bridge to the most similar OTHER sprout not yet joined to ours, when the
+  // chunk is either strongly related to it (≥ T.bridge), or — for a chunk that
+  // grows on an existing plant — about as related to it as to its own plant
+  // (a sentence that joins two topics: other ≥ T.bridgeTieMin and ≥ bridgeTie × home).
+  out.bridgeTo = null; out.bridgeSim = null;
+  const home = out.action === "sprout" ? null : aff.get(out.sprout).sim;
+  let cand = null;
+  for (const [sp, a] of aff) {
+    if (sp === out.sprout || bridgedPairs.has(pairKey(out.sprout, sp))) continue;
+    if (!cand || a.sim > cand.sim) cand = a;
+  }
+  if (cand) {
+    const strong = cand.sim >= T.bridge;
+    const tie = home != null && cand.sim >= (T.bridgeTieMin ?? T.bridge) && cand.sim >= (T.bridgeTie ?? 2) * home;
+    if (strong || tie) { out.bridgeTo = cand.seg.id; out.bridgeSim = +cand.sim.toFixed(4); }
   }
   return out;
 }

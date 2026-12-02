@@ -132,3 +132,13 @@ test("text-stat signals are derived from the text", () => {
   assert.equal(s.exclaim, -1);
   assert.equal(s.hedge, 1);
 });
+
+test("default profile: sprouts from different text get clearly different stem colours", () => {
+  const a = seg(0, "sprout", null, 0, { pc1: -1.5, pc2: -1, pc5: 1.2, pc7: -1 });
+  const b = seg(1, "sprout", null, 1, { pc1: 1.5, pc2: 1, pc5: -1.2, pc7: 1, pc3: 1 });
+  const g = grow([a, b], DEFAULT);
+  const [ca, cb] = [0, 1].map((id) => g.stems.find((s) => s.seg === id).color);
+  const diff = Math.hypot(...ca.map((x, i) => x - cb[i]));
+  assert.ok(diff > 0.12, `stem colours too close: ${ca} vs ${cb}`);
+  for (const c of [ca, cb]) for (const x of c) assert.ok(x >= 0 && x <= 1);
+});

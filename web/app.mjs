@@ -172,7 +172,7 @@ async function preview(text, seq) {
   try { d = await send(`/api/plant/${encodeURIComponent(plantId)}/preview`, "POST", { text }); } catch { return; }
   if (seq !== previewSeq || !d) return; // stale
   const id = segs.length ? segs[segs.length - 1].id + 1 : 0;
-  const hyp = { id, text, words: text.trim().split(/\s+/).length, punct: "", action: d.action, parent: d.parent, sprout: d.sprout, bridgeTo: d.bridgeTo, signals: d.signals };
+  const hyp = { id, text, words: text.trim().split(/\s+/).length, punct: "", action: d.action, parent: d.parent, sprout: d.sprout, bridgeTo: d.bridgeTo, soil: d.soil, signals: d.signals };
   const g = grow([...segs, hyp], profile, { strangeness });
   const mine = g.stems.filter((s) => s.seg === id);
   let budAt = null, color = [0.55, 0.75, 0.45];

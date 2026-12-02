@@ -91,7 +91,7 @@ test("store: commit, persist, reload identically; preview never writes", async (
     const s = await store(dir);
     const a = await s.commit("pot", "I planted tomatoes and basil in the garden bed.");
     const b = await s.commit("pot", "The basil in the garden bed is sprouting new leaves!");
-    const c = await s.commit("pot", "Quantum zebras juggle purple xylophones.");
+    const c = await s.commit("pot", "Purple quantum xylophones.");
     assert.equal(a.action, "sprout");
     assert.equal(b.parent, 0);
     assert.equal(b.punct, "!");

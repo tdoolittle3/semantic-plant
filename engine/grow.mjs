@@ -5,10 +5,11 @@
 // The engine never reads raw text signals for looks: everything visual comes
 // from traits resolved by profile.mjs (resolveAll). The only structural inputs
 // taken from segments are the growth action / parent / sprout / bridge links
-// (chosen by the semantics layer) and the heading signals named in profile.heading.
+// (chosen by the semantics layer), a sprout's soil spot (seg.soil, also chosen by
+// the semantics layer from embeddings) and the heading signals named in profile.heading.
 //
 // Input segment: { id, text, action: sprout|extend|branch|thicken, parent, sprout,
-//                  bridgeTo?, signals: { valence, energy, pc1…pc8, parentSim }, words?, punct? }
+//                  bridgeTo?, soil?: [x, z] (sprouts), signals: { valence, energy, pc1…pc8, parentSim }, words?, punct? }
 // Output: { stems, leaves, thorns, flowers, glows, sprouts, pot, resolved }
 
 import { resolveAll } from "./profile.mjs";
@@ -60,8 +61,18 @@ export function hsl(hDeg, s, l) {
   };
   return [f(0), f(8), f(4)].map((x) => +x.toFixed(4));
 }
-const stemColor = (T, dl = 0) => hsl(T.hue + T.moodHue, T.saturation, T.lightness + dl);
-const leafColor = (T) => hsl(T.hue + T.moodHue * 0.8 + T.leafHueOffset, T.saturation + 0.08, T.lightness + 0.1);
+// Optional species traits (absent in a profile → 0): speciesSat / speciesLight
+// shift a whole plant's saturation / lightness; bark (0..1) mixes the stem toward
+// woody brown so species read as herbaceous vs woody. Leaves keep their own green.
+const BARK = [28, 0.32, 0.3];
+function stemColor(T, dl = 0) {
+  const s = T.saturation + (T.speciesSat ?? 0), l = T.lightness + (T.speciesLight ?? 0) + dl;
+  const k = clamp(T.bark ?? 0, 0, 1);
+  if (!k) return hsl(T.hue + T.moodHue, s, l);
+  const g = hsl(T.hue + T.moodHue, s, l), b = hsl(BARK[0], BARK[1], BARK[2] + (T.speciesLight ?? 0) * 0.5 + dl);
+  return g.map((x, i) => +(x + (b[i] - x) * k).toFixed(4));
+}
+const leafColor = (T) => hsl(T.hue + T.moodHue * 0.8 + T.leafHueOffset, T.saturation + (T.speciesSat ?? 0) + 0.08, T.lightness + (T.speciesLight ?? 0) + 0.1);
 
 // ---------- main ----------
 export function grow(segments, profile, { strangeness } = {}) {
@@ -80,6 +91,8 @@ export function grow(segments, profile, { strangeness } = {}) {
   const sproutBase = new Map();
   const n = segments.length;
 
+  // Fallback for sprouts without a stored soil spot (old data, static samples):
+  // the frozen PCA heading, nudged apart from the sprouts already placed.
   function placeSprout(h) {
     const R = o.potRadius * 0.82, k = o.sproutSpread ?? 0.8;
     let p = [clamp(h[0] * k * R, -R, R), o.soilY, clamp(h[2] * k * R, -R, R)];
@@ -168,7 +181,7 @@ export function grow(segments, profile, { strangeness } = {}) {
     const baseLen = o.baseLength * T.internode * T.growth;
     if (seg.action === "sprout" || seg.parent == null || !byId.get(seg.parent)?.pts) {
       const h = headingOf(seg.id);
-      const base = placeSprout(h);
+      const base = Array.isArray(seg.soil) && seg.action === "sprout" ? [seg.soil[0], o.soilY, seg.soil[1]] : placeSprout(h);
       sproutBase.set(seg.sprout, base);
       out.sprouts.push({ id: seg.sprout, base, seg: seg.id });
       node.pts = march(seg, T, base, nrm([h[0] * 0.25, 1, h[2] * 0.25]), baseLen * 1.3, rand);
