@@ -1,0 +1,15 @@
+{
+  "name": "plant",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Semantic plant: typed text grows a 3D plant from embeddings (stacks/plant/DESIGN.md)",
+  "type": "module",
+  "scripts": {
+    "dev": "node dev-serve.mjs",
+    "test": "node --test engine/test/*.test.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "three": "0.187.0"
+  }
+}

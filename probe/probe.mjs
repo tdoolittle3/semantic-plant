@@ -50,13 +50,44 @@ const pct = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.floor(p * sor
 const rankOf = (sorted, v) => { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; sorted[m] < v ? (lo = m + 1) : (hi = m); } return lo / sorted.length; };
 const f2 = (v) => (v >= 0 ? " " : "") + v.toFixed(2);
 
+// Frozen 3D projection: top-3 principal components of the (centred) reference
+// corpus, via power iteration with deflation. Fitted ONCE, never refit on user text.
+function fitPCA(vs, k = 3) {
+  const mu = mean(vs);
+  const X = vs.map((v) => sub(v, mu));
+  const comps = [];
+  for (let c = 0; c < k; c++) {
+    let w = mu.map((_, i) => Math.sin(i * 12.9898 + c * 78.233)); // deterministic start
+    for (let it = 0; it < 200; it++) {
+      const nw = new Array(w.length).fill(0);
+      for (const x of X) { const s = dot(x, w); for (let i = 0; i < x.length; i++) nw[i] += s * x[i]; }
+      for (const p of comps) { const s = dot(nw, p); for (let i = 0; i < nw.length; i++) nw[i] -= s * p[i]; }
+      w = norm(nw);
+    }
+    comps.push(w);
+  }
+  const proj = (v) => comps.map((p) => dot(sub(v, mu), p));
+  const sd = comps.map((_, c) => Math.sqrt(X.reduce((s, x) => s + dot(x, comps[c]) ** 2, 0) / X.length));
+  return { proj: (v) => proj(v).map((x, c) => x / sd[c]) }; // ~unit std per axis
+}
+// Map a raw axis score to -1..1 by its percentile rank in the reference corpus.
+const pctNorm = (sortedRef, v) => 2 * rankOf(sortedRef, v) - 1;
+
 // ---------- chunking (DESIGN §1 commit rule) ----------
 function chunk(text, maxWords = 20) {
   const out = [];
   for (const line of text.split(/\n+/).map((l) => l.trim()).filter(Boolean)) {
     for (const sent of line.match(/[^.!?;]+[.!?;]?/g) || []) {
       const words = sent.trim().split(/\s+/).filter(Boolean);
-      for (let i = 0; i < words.length; i += maxWords) out.push(words.slice(i, i + maxWords).join(" "));
+      // Long sentence: split at the last comma before maxWords (if not too early), else hard split.
+      let rest = words;
+      while (rest.length > maxWords) {
+        let cut = maxWords;
+        for (let k = maxWords - 1; k >= 6; k--) if (/,$/.test(rest[k - 1])) { cut = k; break; }
+        out.push(rest.slice(0, cut).join(" "));
+        rest = rest.slice(cut);
+      }
+      if (rest.length) out.push(rest.join(" "));
     }
   }
   return out.filter((c) => c.replace(/[^a-z]/gi, "").length > 1);
@@ -125,8 +156,12 @@ async function grow(embed, label, axes) {
   const pairs = [];
   for (let i = 0; i < rv.length; i++) for (let j = i + 1; j < rv.length; j++) pairs.push(dot(rv[i], rv[j]));
   pairs.sort((a, b) => a - b);
-  const T = { thicken: pct(pairs, 0.998), related: pct(pairs, 0.85), bridge: pct(pairs, 0.97) };
-  console.log(`  [${label}] reference pairwise cosine: p50=${f2(pct(pairs, 0.5))} p85=${f2(T.related)} p97=${f2(T.bridge)} p99.8=${f2(T.thicken)}`);
+  const T = { thicken: pct(pairs, 0.995), related: pct(pairs, 0.85), bridge: pct(pairs, 0.95) };
+  console.log(`  [${label}] reference pairwise cosine: p50=${f2(pct(pairs, 0.5))} p85=${f2(T.related)} p95=${f2(T.bridge)} p99.5=${f2(T.thicken)}`);
+
+  const pca = fitPCA(rv);
+  const refVal = rv.map((v) => dot(v, axes.valence)).sort((a, b) => a - b);
+  const refEng = rv.map((v) => dot(v, axes.energy)).sort((a, b) => a - b);
 
   const chunks = chunk(STREAM);
   const t0 = performance.now();
@@ -156,7 +191,12 @@ async function grow(embed, label, axes) {
     segs.forEach((g, k) => { if (g.sprout !== seg.sprout) { const c = dot(v, vecs[g.vi]); if (c > bs) { bs = c; bk = k; } } });
     const key = [seg.sprout, bk >= 0 ? segs[bk].sprout : -1].sort().join("-");
     if (bk >= 0 && bs >= T.bridge && !bridged.has(key)) { seg.bridgeTo = bk; bridged.add(key); counts.bridge++; }
-    seg.valence = dot(v, axes.valence); seg.energy = dot(v, axes.energy);
+    seg.valence = pctNorm(refVal, dot(v, axes.valence));
+    seg.energy = pctNorm(refEng, dot(v, axes.energy));
+    seg.pos3 = pca.proj(v).map((x) => +x.toFixed(3));
+    seg.parentSim = seg.parent != null ? +dot(v, vecs[segs[seg.parent].vi]).toFixed(3) : null;
+    seg.words = chunks[i].split(/\s+/).length;
+    seg.punct = (chunks[i].match(/[.!?;]$/) || [""])[0];
     counts[seg.action]++;
     segs.push(seg);
   }

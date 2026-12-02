@@ -36,3 +36,13 @@ and forest under the garden.
   - raw axis scores on a stream are small (±0.2) → normalise to percentiles of the reference corpus before mapping to traits.
   - the 20-word split cut "…under the soil." into a fragment → prefer splitting at the nearest comma.
 - Not yet done: static render of the tree (probe step 4) — `out/bge.tree.json` is the input for it.
+
+## Update — growth engine + first render
+
+- Probe now writes frozen-PCA `pos3`, percentile-normalised valence/energy, `parentSim`,
+  words, punctuation; long sentences split at a comma; thicken p99.5, bridge p95.
+  Mix: sprout 5, extend 11, branch 7, thicken 4, bridge 1.
+- `engine/grow.mjs` (pure JS, 8 node tests) + `web/` viewer render the stream as five
+  plant-like sprouts: garden plants green with flowers on "!" lines, the server/work
+  plant olive with thorns, a tendril on the "?" line, one bridge arc (garden ↔ forest).
+- Sample tree committed at `samples/stream.tree.json`; `npm run dev` → http://localhost:8799/ (hover shows source text).
