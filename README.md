@@ -32,11 +32,13 @@ Env: `PORT` (8774), `PLANT_DATA` (`./data`), `PLANT_MODEL` (`Xenova/bge-small-en
 | Path | What |
 |---|---|
 | `server.mjs` | static UI + API (`/api/health`, `/api/profiles`, `/api/plant/:id`, `…/preview`, `…/chunks`, `…/profile`) |
-| `semantics/` | embedder (transformers.js), frozen calibration (axes, PCA, percentiles), growth-action choice, JSONL store |
+| `semantics/` | embedder (transformers.js), frozen calibration (axes, PCA, percentiles), growth-action choice, sprout soil placement, JSONL store |
 | `engine/` | pure JS, shared by server tests and browser: `chunk.mjs` (commit rule), `profile.mjs` (signals → traits + trace), `grow.mjs` (traits → geometry) |
 | `profiles/*.json` | the tunable text → plant mapping (see DESIGN §4b) |
 | `web/` | `scene.mjs` (three.js: pot, sway, growth animation, ghost preview, picking), `app.mjs` (typing, preview, commits, hover card) |
 | `probe/` | the original research probe + `RESULTS.md` |
 
-Stored per segment: text, action/links, signals, embedding, calibration hash —
+Stored per segment: text, action/links, signals, embedding, calibration hash, and
+for sprouts their soil spot `soil: [x, z]` (placed from embeddings, DESIGN §2 "Pot") —
 never resolved traits, so changing a profile or the calibration regrows from the same data.
+Pots from before soil placement are placed on load from their stored embeddings (not rewritten).

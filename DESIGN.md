@@ -48,16 +48,45 @@ numbers (raw cosine scales differ per model); the probe calibrates them.
 | Unrelated to everything | **Sprout** — new stem from the soil |
 | Strongly related to a *different* sprout than its own | **Bridge** — the sprout's tip turns toward that plant and fuses into it as a smooth limb, joined at both ends |
 
+Implemented (`semantics/actions.mjs`, thresholds in `profile.actions`, percentiles of the
+frozen reference-corpus pairwise cosine): best match < `related` (p0.70) → sprout;
+≥ `thicken` (p0.995) → thicken; else extend/branch on the best-matching segment.
+Bridge: each other sprout's affinity = its best-matching segment; the most similar
+sprout not yet joined to ours bridges if it is a strong match (≥ `bridge`, p0.95) **or**
+the chunk is about as close to it as to its own plant (≥ `bridgeTie` (0.9) × home
+affinity and ≥ `bridgeTieMin`, p0.85) — a sentence that joins two topics. One bridge per
+sprout pair. (v3 profiles; v2 used related p0.85 and strong-only bridges, which gave
+8 sprouts from 10 short chunks and no bridges on the showcase texts.)
+
 Modifiers on top of the action: `?` → tendril, `!` → flower bud, strong
 emotion score → glow, strongly negative → thorn cluster / dead twig.
 Separate sprouts merge over time as topics connect; tips that grow within
 touching distance also fuse at a knot.
 
 ### Pot
-Wide, shallow planter bowl; capacity **~50 sprouts**. Sprout soil position =
-(x, z) of the frozen topic projection, nudged apart for minimum spacing, so
-related topics come up near each other. When full, a new topic becomes a low
-branch on the nearest plant.
+Wide, shallow planter bowl; capacity **~50 sprouts**. When full, a new topic
+becomes a low branch on the nearest plant.
+
+Sprout soil position (`semantics/placement.mjs`, computed server-side at commit
+and for `/preview`, stored on the sprout segment as `soil: [x, z]`):
+- The first sprout of a pot goes in the centre (0, 0).
+- Each later sprout solves an incremental MDS / trilateration: minimise
+  Σ wᵢ (|p − pᵢ| − Dᵢ)² over p inside the usable soil (0.82 × `potRadius`), with every
+  existing sprout **fixed** (never moved), plus a steep penalty inside `minSproutGap`.
+  Dᵢ comes from the cosine between the two founding chunks: its percentile among
+  reference-corpus pairs, rescaled against the sprout cut — a founder that only just
+  missed joining sprout i wants to stand `minSproutGap` away, a founder as unlike it
+  as the least similar reference pairs a full usable radius away. wᵢ = 1/Dᵢ², so close
+  relatives dominate. Search: a ring around the most similar sprout (starting at the
+  chunk's PCA heading angle, which breaks symmetry deterministically) plus a grid
+  over the soil, then a pattern search. Same history → same layout.
+- The engine only reads `seg.soil`; it never sees embeddings. Without `soil` (static
+  samples, data that predates placement) it falls back to the PCA-heading placement.
+- Pots stored before placement existed: on load the store places their sprouts in
+  growth order from the stored embeddings (in memory only, marked `soilDerived`; the
+  JSONL stays append-only). Deterministic, so every load gives the same layout; new
+  sprouts committed afterwards are stored with `soil` and placed around them.
+  Stored `soil` is never recomputed, so later algorithm changes cannot move old sprouts.
 
 ## 3. Plant-likeness rules (always on)
 
@@ -68,6 +97,9 @@ branch on the nearest plant.
 5. Apical dominance: the most recently fed tip leads; unfed tips go dormant → bud / leaf cluster.
 6. Weak upward tropism; an anti-stem cone forbids heading downward within radius R
    of a stem's base. Self-crossing is otherwise allowed. Soft crowding pushes growth toward open space.
+7. Rendering: every stem tube gets a rounded end cap at both ends, so a joint where
+   one segment ends and the next starts reads as one continuous limb (open tube ends
+   showed the background through the joint as white seams).
 
 ## 4. Traits (alien dials, constrained by §3)
 
@@ -128,6 +160,11 @@ this", and a future tuning UI can show which slider moved what.
   chunk: leaf shape, phyllotaxis angle, base branch angle, internode length,
   cross-section, palette hue offset, curl handedness, glow colour. Every plant in the
   pot becomes its own species, and different texts give different species.
+  Optional colour species traits (engine treats a missing one as 0): `speciesSat`,
+  `speciesLight` (shift the whole plant's saturation / lightness) and `bark` (0..1,
+  mixes the stem toward woody brown; leaves stay green). The `default` profile (v3)
+  uses them with a species hue of 70–175 (yellow-green → blue-green) so plants in one
+  pot read as different species; `wild` leaves them out and stays the alien palette.
 - **Segment scope** — modulates within the species per chunk: droop, thorns, colour
   shift, leaf density, flowers, wobble.
 With 8+ PCA components feeding sprout-scope traits, two texts rarely produce the

@@ -1,12 +1,14 @@
 // Plant storage + the text → segment pipeline (DESIGN §1, §5).
 //   <dataDir>/plants/<id>.jsonl      one segment per line (append-only)
 //   <dataDir>/plants/<id>.meta.json  { id, profile, created, model }
-// Stored per segment: text, action/links, signals, embedding, calibration hash.
+// Stored per segment: text, action/links, signals, embedding, calibration hash,
+// and for sprouts their soil spot (structure, like the links: semantics/placement.mjs).
 // Never stores resolved traits — those come from the profile at view time.
 import { mkdir, readFile, writeFile, appendFile, rename, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { signalsFromVec, thresholds } from "./calibrate.mjs";
 import { decideAction, bridgedFrom } from "./actions.mjs";
+import { placeSprout, foundersOf, seedAngleOf } from "./placement.mjs";
 
 export const PLANT_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const PROFILE_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -58,6 +60,19 @@ export class PlantStore {
         s.calib = this.cal.hash;
       }
     }
+    // Pots from before sprout placement have no soil on their sprouts: place them
+    // now, in growth order, from the stored embeddings (in memory only — the JSONL
+    // stays append-only; deterministic, so every load gives the same layout).
+    // Sprouts without a usable embedding keep the engine's PCA fallback.
+    if (segs.some((s) => s.action === "sprout" && !s.soil)) {
+      const prof = await this.profileOf(meta);
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (s.action !== "sprout" || s.soil || s.emb?.length !== this.cal.dims) continue;
+        s.soil = this.soilFor(segs.slice(0, i), s.emb, s.signals, prof);
+        s.soilDerived = true;
+      }
+    }
     const st = { meta, segs };
     this.plants.set(id, st);
     return st;
@@ -69,9 +84,16 @@ export class PlantStore {
     return { meta, calib: this.cal.hash, segments: segs.map(({ emb, ...s }) => s) };
   }
 
+  profileOf(meta) { return this.profile(meta.profile).catch(() => this.profile("default")); }
+
   async thresholdsFor(meta) {
-    const p = await this.profile(meta.profile).catch(() => this.profile("default"));
-    return thresholds(this.cal, p.actions || {});
+    return thresholds(this.cal, (await this.profileOf(meta)).actions || {});
+  }
+
+  // Soil spot [x, z] for a new sprout founded by embedding v (DESIGN §2 "Pot").
+  soilFor(segs, v, signals, profile) {
+    const founders = foundersOf(segs).filter((f) => f.soil && f.emb?.length === v.length);
+    return placeSprout(this.cal, founders, v, profile.rules, { relatedPct: profile.actions?.related ?? 0.7, seedAngle: seedAngleOf(signals) });
   }
 
   // What WOULD happen if this text were committed now (for the live bud).
@@ -80,10 +102,13 @@ export class PlantStore {
     if (!text) return null;
     const st = await this.load(id);
     const [v] = await this.embed([text]);
-    const T = await this.thresholdsFor(st.meta);
+    const prof = await this.profileOf(st.meta);
+    const T = thresholds(this.cal, prof.actions || {});
     const d = decideAction(st.segs, v, T, bridgedFrom(st.segs));
     const parentEmb = d.parent != null ? st.segs.find((s) => s.id === d.parent)?.emb : null;
-    return { ...d, signals: signalsFromVec(this.cal, v, parentEmb), text };
+    const signals = signalsFromVec(this.cal, v, parentEmb);
+    const soil = d.action === "sprout" ? this.soilFor(st.segs, v, signals, prof) : undefined;
+    return { ...d, signals, ...(soil && { soil }), text };
   }
 
   async commit(id, text) {
@@ -93,9 +118,11 @@ export class PlantStore {
       const st = await this.load(id);
       if (!st.segs.length) await this.writeMeta(st.meta);
       const [v] = await this.embed([text]);
-      const T = await this.thresholdsFor(st.meta);
+      const prof = await this.profileOf(st.meta);
+      const T = thresholds(this.cal, prof.actions || {});
       const d = decideAction(st.segs, v, T, bridgedFrom(st.segs));
       const parentEmb = d.parent != null ? st.segs.find((s) => s.id === d.parent)?.emb : null;
+      const signals = signalsFromVec(this.cal, v, parentEmb);
       const words = text.split(/\s+/).filter(Boolean).length;
       const seg = {
         id: st.segs.length ? st.segs[st.segs.length - 1].id + 1 : 0,
@@ -103,7 +130,8 @@ export class PlantStore {
         text, words, punct: (text.match(/[.!?;]$/) || [""])[0],
         action: d.action, parent: d.parent, sprout: d.sprout, bridgeTo: d.bridgeTo,
         best: d.best,
-        signals: signalsFromVec(this.cal, v, parentEmb),
+        ...(d.action === "sprout" && { soil: this.soilFor(st.segs, v, signals, prof) }),
+        signals,
         calib: this.cal.hash,
         emb: v.map((x) => +x.toFixed(5)),
       };

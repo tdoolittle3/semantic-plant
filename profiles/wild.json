@@ -1,6 +1,6 @@
 {
   "id": "wild",
-  "version": 2,
+  "version": 3,
   "description": "Alien: species colour anywhere on the wheel, lobed corkscrew stems, glowing tips. Same signals as default, louder mappings.",
   "strangeness": 0.85,
   "heading": [
@@ -10,8 +10,10 @@
   ],
   "actions": {
     "thicken": 0.995,
-    "related": 0.85,
+    "related": 0.7,
     "bridge": 0.95,
+    "bridgeTie": 0.9,
+    "bridgeTieMin": 0.85,
     "maxSprouts": 50
   },
   "rules": {
