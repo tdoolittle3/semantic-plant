@@ -24,6 +24,8 @@ COPY samples ./samples
 COPY web ./web
 
 # node = uid 1000 = ladybird's admin user, who owns ./data on the host.
+# /data must exist and be writable even when no volume is mounted.
+RUN mkdir -p /data && chown node:node /data
 USER node
 ENV PORT=8774 PLANT_DATA=/data NODE_ENV=production
 EXPOSE 8774
