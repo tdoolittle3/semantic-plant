@@ -1,0 +1,6 @@
+node_modules
+data
+probe
+**/.cache
+README.md
+DESIGN.md

@@ -1,0 +1,30 @@
+# plant -- type text, a 3D plant grows from its embeddings (stacks/plant/README.md,
+# design in stacks/plant/DESIGN.md).
+#
+# One Node container: serves the three.js page, runs the embedding model
+# (bge-small, ONNX on CPU, baked into the image), keeps each pot's history in
+# ./data/plants/<name>.jsonl. No LLM, no snibbly dependency, no secrets.
+#
+# Image is BUILT here, not pulled (like world/radiolog). Deploy / update:
+#   cd /opt/stacks/plant && docker compose up -d --build
+#
+# Open: http://192.168.0.13:8774  (LAN / tailnet).
+services:
+  plant:
+    build: .
+    image: plant:local
+    container_name: plant
+    restart: unless-stopped
+    ports:
+      - "8774:8774"
+    volumes:
+      - ./data:/data
+    environment:
+      TZ: America/Denver
+    deploy:
+      resources:
+        limits:
+          # Embedding a chunk is ~5 ms; the model + runtime sit around
+          # 200-300 MB resident.
+          cpus: "1.0"
+          memory: 768M
