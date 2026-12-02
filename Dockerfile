@@ -1,11 +1,12 @@
-# plant — semantic plant server (stacks/plant/README.md).
+# semantic-plant server (README.md).
 #
 # Debian slim, not alpine: transformers.js runs the embedding model through
 # onnxruntime-node, whose prebuilt binaries are glibc-only.
 # The model is downloaded at BUILD time into /app/models, so the container
 # starts (and restarts) without reaching Hugging Face.
 FROM node:22-bookworm-slim
-LABEL org.opencontainers.image.source="https://github.com/tdoolittle3/semantic-plant" \n      org.opencontainers.image.description="Semantic plant: type text, grow a 3D plant from its embeddings" \n      org.opencontainers.image.licenses="UNLICENSED"
+LABEL org.opencontainers.image.source="https://github.com/tdoolittle3/semantic-plant"
+LABEL org.opencontainers.image.description="Semantic plant: type text, grow a 3D plant from its embeddings"
 
 WORKDIR /app
 COPY package.json package-lock.json ./
