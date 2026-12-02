@@ -1,24 +1,32 @@
 # Semantic plant — design (draft, nothing built yet)
 
 An experiment in mapping meaning into 3D space. A blank page holds a 3D pot of
-soil and a text input. What you type grows plants: each chunk of text becomes a
-piece of growth, its position and look derived from a text embedding plus a
-small LLM read of it. Hovering any part shows the text that grew it.
+soil and a text input. What you type is embedded as you type, and the
+**relations between your text chunks** grow a plant-like structure that evolves:
+related thoughts extend and thicken the same limbs, new topics sprout, and
+sprouts that become related grow into each other. Hovering any part shows the
+text that grew it.
+
+**v1 is an embedding project — no LLM.** Everything runs inside the plant
+container: a small text-embedding model (plus, if the probe favours it, a small
+emotion classifier) via transformers.js. No dependency on snibbly; the same
+text always grows the same plant. An LLM is an optional later layer (§8).
 
 Style follows the world app's vibe mode (`stacks/world`): swept tubes, gentle
-shader sway, low-poly soft lighting. Hermes is **not** involved in v1.
+shader sway, low-poly soft lighting. Hermes is not involved in v1.
 
 ## 1. Pipeline
 
 ```
-keystrokes ──debounce 150ms──> /api/embed (running text)  ──> tip sways toward it (provisional)
-chunk commit ──> /api/embed (chunk) ──> growth action + embedding traits ──> segment grows (pale)
-             └─> /api/read (LLM JSON) ──"snibbly is thinking…"──> segment "ripens" (colour, thorns, flowers, re-parent)
+keystrokes ──debounce ~150ms──> embed(running chunk text) ──> growing tip sways toward it (provisional)
+chunk commit ──> embed(chunk) ──> compare to all segments ──> growth action + traits ──> segment grows (~3 s)
 ```
 
-- Server: thin Node service, calls LiteLLM on snibbly directly (embedding model +
-  a small fast chat model, NOT coder-30b — too slow for interactive use).
-- Client: three.js page; all geometry is deterministic code, the LLM never writes geometry.
+- Server: thin Node service holding the plant state and the models
+  (`@huggingface/transformers`, ONNX, CPU). Embedding a chunk ≈ milliseconds.
+- Client: three.js page. All geometry is deterministic code.
+- Comparisons are brute-force cosine over all segments (few thousand × 384
+  dims ≈ 1 ms) — no vector DB needed.
 
 ### Chunk commit rule
 A chunk commits on any of: sentence punctuation (`.` `!` `?` `;`), Enter, or
@@ -30,7 +38,7 @@ point; the delta between consecutive running embeddings bends the tube slightly
 
 Each committed chunk is compared (cosine) to all existing segments. Thresholds
 are **percentiles of this plant's own pairwise similarity history**, not fixed
-numbers (raw cosine scales differ per embedding model); the probe calibrates them.
+numbers (raw cosine scales differ per model); the probe calibrates them.
 
 | Relation to existing growth | Action |
 |---|---|
@@ -40,8 +48,8 @@ numbers (raw cosine scales differ per embedding model); the probe calibrates the
 | Unrelated to everything | **Sprout** — new stem from the soil |
 | Strongly related to a *different* sprout than its own | **Bridge** — the sprout's tip turns toward that plant and fuses into it as a smooth limb, joined at both ends |
 
-Modifiers on top of the action: `?` → tendril, `!` → flower bud, LLM-flagged
-strong emotion → glow, strongly negative → thorn cluster / dead twig.
+Modifiers on top of the action: `?` → tendril, `!` → flower bud, strong
+emotion score → glow, strongly negative → thorn cluster / dead twig.
 Separate sprouts merge over time as topics connect; tips that grow within
 touching distance also fuse at a knot.
 
@@ -63,61 +71,66 @@ branch on the nearest plant.
 
 ## 4. Traits (alien dials, constrained by §3)
 
-Embedding → traits via **anchor axes**: ~20 example sentences per pole; axis =
-mean(pole A) − mean(pole B); score = dot product, normalised by percentiles over
-a frozen reference corpus. Later: distil the LLM into per-trait linear heads
-(LLM labels ~2k sentences offline → ridge regression → runtime is just dot products).
+Two candidate sources for tone-like traits; **the probe picks per trait**:
+
+- **Anchor axes** (SemAxis-style): ~20 example sentences per pole;
+  axis = mean(pole A) − mean(pole B); score = dot product, normalised by
+  percentiles over a frozen reference corpus. Tunable by editing sentences.
+- **Pretrained classifier** (sentiment / GoEmotions-style, ONNX via transformers.js):
+  usually more accurate on tone; fixed label set.
 
 | Trait | Driver | Source |
 |---|---|---|
-| Heading | frozen 3D projection of the topic | embedding |
+| Heading | frozen 3D projection of the chunk embedding | embedding |
 | Turn angle at joint | semantic distance from parent chunk | embedding |
-| Droop ↔ upright, hue, brightness | positive ↔ negative, calm ↔ excited | axes |
-| Thorns (density, length, curl) | hostile / negative | axis |
+| Droop ↔ upright, hue, brightness | positive ↔ negative, calm ↔ excited | axis / classifier |
+| Thorns (density, length, curl) | hostile / negative | axis / classifier |
 | Bark smooth ↔ gnarled | simple ↔ complex | axis + text stats |
 | Curl / spiral | abstract ↔ concrete | axis |
-| Growth length, sway speed | energy | axis |
+| Growth length, sway speed | energy | axis / classifier |
 | Thickness wobble | uncertainty / hedging | axis + text stats |
 | Leaf density, shape, size | positive ↔ negative, warm ↔ cold | axes |
-| Tendril / flower / glow | question, exclamation, strong emotion | text stats + LLM |
+| Tendril / flower / glow | question, exclamation, emotion strength | text stats + classifier |
 | Cross-section, translucency, emissive tips | strangeness dial | global knob |
 
-LLM JSON per chunk (small, fixed schema), e.g.
-`{"label":"worry about work","valence":-0.4,"energy":0.6,"emotion":"anxious","flower":false}`.
-The **label** is also embedded: a cleaner topic vector used to re-parent the
-segment when it ripens.
+Hover label without an LLM: KeyBERT-style — the words/phrases in the chunk whose
+embeddings are closest to the chunk's own embedding.
 
 ## 5. Stability and storage
 
-- Projections are frozen: seeded projection / once-fitted PCA, versioned anchor sets, versioned normalisation.
-- One JSON (or JSONL) per plant. Per segment: id, chunk text, LLM label + JSON,
-  traits, action, parent id, sprout id, timestamp, model + axis versions.
-  Embeddings are cached but recomputable; layout is seeded so a reload regrows identically.
+- Projections are frozen: seeded random projection or PCA fitted once on a
+  reference corpus and saved (not refit as data grows — that would move existing
+  branches). UMAP only if fitted once and frozen.
+- One JSONL per plant. Per segment: id, chunk text, keywords, traits, action,
+  parent id, sprout id, timestamp, model + axis versions. Embeddings cached but
+  recomputable; layout is seeded so a reload regrows identically.
 - Changing the embedding model or axes = regrow from stored text.
 
 ## 6. UI
 
 - Blank background, pot centred, orbit camera, text input bottom.
-- States: typing (bud swells, tip sways) → committed (pale segment grows ~3 s) →
-  "🌱 snibbly is thinking…" label + pulse → ripened.
-- Hover segment → card: chunk text, label, top traits ("valence −0.6 → thorns, rust leaves").
+- States: typing (bud swells, tip sways toward the running embedding) →
+  committed (segment grows ~3 s, action named briefly: "branch", "bridge"…).
+- Hover segment → card: chunk text, keywords, top traits, action.
   Click limb → highlight every chunk on that branch.
-- Rendering: tubes merged into few meshes (+ segment-id attribute for picking) to keep 50 plants / few-thousand segments fast.
+- Rendering: tubes merged into few meshes (+ segment-id attribute for picking)
+  to keep 50 plants / few-thousand segments fast.
 
 ## 7. Plan
 
-1. **Probe** (no UI, script only):
-   1. Is an embedding model available via LiteLLM/llama-swap on snibbly? If not, add a small one.
-   2. Anchor axes: do valence/energy scores track ~40 hand-labelled sentences?
-   3. Small chat model: valid JSON consistently? latency?
-   4. Action mix on ~3 paragraphs of real-ish writing: believable split (mostly extend/branch, some thicken, rare sprout/bridge)?
-   5. One static render of the resulting tree: plant-like but strange?
+1. **Probe** (`stacks/plant/probe`, script only, no UI):
+   1. Embedding model loads and runs on CPU in Node; latency per chunk.
+   2. Tone: anchor axes vs pretrained classifier against ~40 hand-labelled sentences.
+   3. Action mix on a few paragraphs of real-ish writing: believable split
+      (mostly extend/branch, some thicken, rare sprout/bridge)?
+   4. One static render of the resulting tree: plant-like but strange?
 2. Growth engine (pure JS module, testable headless) + static render.
 3. Server + live UI + storage.
 4. Container on ladybird (port next to world's 8770/8772), ansible role, Kuma monitor.
 
-## Later
+## 8. Later
 
-Hermes MCP/skill (feed Hermes memory into a plant), branch-summary fruit,
-seasons/time-lapse/pruning, compost (dropped negative leaves feed new sprouts),
-export a plant as a world asset.
+LLM layer (optional): branch-summary "fruit", better labels, sarcasm-aware
+tone, with a "snibbly is thinking…" state. Hermes MCP/skill (feed Hermes memory
+into a plant). Seasons / time-lapse / pruning, compost, export a plant as a
+world asset.

@@ -1,0 +1,14 @@
+{
+  "name": "plant-probe",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Probe for the semantic plant: embeddings, tone sources, growth-action mix (stacks/plant/DESIGN.md)",
+  "type": "module",
+  "scripts": {
+    "probe": "node probe.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2"
+  }
+}
